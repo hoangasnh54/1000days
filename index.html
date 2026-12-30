@@ -848,7 +848,6 @@ Yêu em nhiều lắm! ❤️`,
           }
         }, ms);
       };
-      /* chạm 1 lần: nhanh, 2 lần: nhanh hơn, 3 lần: hiện hết */
       el.onclick = () => {
         if (++taps < 3) go(taps === 1 ? 22 : 8);
         else {
