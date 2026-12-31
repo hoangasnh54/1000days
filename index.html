@@ -1086,6 +1086,33 @@ Yêu em nhiều lắm! ❤️`,
       pick(k);
     };
     let shown = -1;
+    /* ảnh cho màn hình khóa: đổi sẵn sang JPEG cỡ nhỏ để điện thoại nào cũng đọc được */
+    const covers = {},
+      artReady = {}; // ảnh đã đổi xong, gắn được ngay
+    let info = null; // tên bài và ảnh đang hiện ở màn hình khóa
+    const show = () => {
+      if (info && "mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata(info);
+    };
+    deck.addEventListener("playing", show); // nhạc vừa chạy thì gắn lại, tránh bị mất ảnh
+    const cover = (src) =>
+      (covers[src] ||= new Promise((ok) => {
+        const im = new Image(),
+          raw = () => ok({ src }); // không đổi được thì dùng ảnh gốc
+        im.onerror = raw;
+        im.onload = () => {
+          const k = Math.min(1, 600 / Math.max(im.width, im.height)),
+            c = document.createElement("canvas");
+          c.width = Math.round(im.width * k);
+          c.height = Math.round(im.height * k);
+          c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+          try {
+            c.toBlob((b) => (b ? ok({ src: URL.createObjectURL(b), sizes: `${c.width}x${c.height}`, type: "image/jpeg" }) : raw()), "image/jpeg", 0.85);
+          } catch {
+            raw(); // mở file trực tiếp trên máy thì trình duyệt chặn
+          }
+        };
+        im.src = src;
+      }).then((img) => (artReady[src] = img)));
     function sync() {
       const [file, name, artist = "Chúc em nghe nhạc vui vẻ"] = tracks[cur];
       $("nc-title").textContent = name; $("nc-artist").textContent = artist; $("nc-play").innerHTML = playing ? PAUSE : PLAY;
@@ -1095,8 +1122,11 @@ Yêu em nhiều lắm! ❤️`,
       shown = cur;
       $("nc-art").style.backgroundImage = $("nc-bg").style.backgroundImage = $("mp-art").style.backgroundImage = $("mp-bg").style.backgroundImage = "";
       $("nc-art").textContent = $("mp-art").textContent = "♫";
-      const meta = (art) => {
-        if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: name, artist, artwork: art ? [{ src: art }] : [] });
+      const k = cur;
+      const meta = (img) => {
+        if (k !== cur) return;
+        info = { title: name, artist, artwork: img ? [img] : [] };
+        show();
       };
       const art = pics[cur % pics.length];
       if (!art) return meta();
@@ -1105,7 +1135,10 @@ Yêu em nhiều lắm! ❤️`,
         $("mp-art").style.backgroundImage =
         $("mp-bg").style.backgroundImage =
           `url("${art}")`;
-      $("nc-art").textContent = $("mp-art").textContent = ""; meta(art);
+      $("nc-art").textContent = $("mp-art").textContent = "";
+      meta(artReady[art] || { src: art }); // luôn có ảnh, chưa đổi xong thì tạm dùng ảnh gốc
+      cover(art).then(meta);
+      tracks.forEach((_, i) => cover(pics[i % pics.length])); // chuẩn bị sẵn ảnh cho mọi bài
     }
     const baseMusic = music;
     music = (on) => {
