@@ -98,7 +98,7 @@
     .arrows { display: flex; justify-content: center; gap: 10px; margin-top: 18px }
     .arrows button { width: 44px; height: 44px; padding: 0 }
     /* ===== Thư ===== */
-    #letter { white-space: pre-wrap; min-height: 260px; font-size: 21px; line-height: 36px; background: repeating-linear-gradient(transparent 0 35px, var(--line) 35px 36px); margin-bottom: 24px }
+    #letter { white-space: pre-wrap; min-height: 260px; max-height: min(396px, 60vh); overflow-y: auto; overscroll-behavior: contain; background-attachment: local !important; font-size: 21px; line-height: 36px; background: repeating-linear-gradient(transparent 0 35px, var(--line) 35px 36px); margin-bottom: 24px }
     /* ===== Âm nhạc ===== */
     .disc { width: 180px; height: 180px; margin: 0 auto 24px; border-radius: 50%; background: radial-gradient(circle, var(--paper) 0 4px, var(--foil) 5px 30px, transparent 31px), repeating-radial-gradient(circle, #241219 0 3px, #3a2029 3px 4px); box-shadow: 0 20px 34px -14px rgba(138, 86, 112, 0.6) }
     .playing .disc { animation: spin 4s linear infinite; background-image: radial-gradient(circle, var(--paper) 0 4px, var(--foil) 5px 30px, transparent 31px), conic-gradient(transparent 0 20deg, rgba(255, 255, 255, 0.16) 40deg, transparent 60deg), repeating-radial-gradient(circle, #241219 0 3px, #3a2029 3px 4px) }
@@ -309,6 +309,8 @@
     /* cho dòng chữ dưới tên bài xuống hàng, không bị cắt */
     .nc-name #nc-artist { white-space: normal; font-size: 14px }
     .mp-name #mp-artist { white-space: normal; font-size: 11px; line-height: 1.25 }
+    .meet div { color: #6f4059 }
+    .count.total { grid-template-columns: 1fr 1fr; margin-top: -12px }
   </style>
   <div class="wrap">
     <!-- ========== MÀN HÌNH MẬT KHẨU ========== -->
@@ -373,6 +375,18 @@
         </div>
         <div class="flight" aria-hidden="true"><span>✈</span></div>
         <p class="hand">Bên em đi trước bên anh 2 tiếng.</p>
+        <h2 class="sub">Ngày mình gặp lại</h2>
+        <div class="count meet">
+          <div><b id="m-y"></b>Năm</div>
+          <div><b id="m-m"></b>Tháng</div>
+          <div><b id="m-w"></b>Tuần</div>
+          <div><b id="m-d"></b>Ngày</div>
+        </div>
+        <div class="count meet total">
+          <div><b id="m-tw"></b>Tổng số tuần</div>
+          <div><b id="m-td"></b>Tổng số ngày</div>
+        </div>
+        <p class="hand" id="m-note"></p>
         <h2 class="sub">Mở khi…</h2>
         <div class="opens"></div>
       </section>
@@ -451,6 +465,8 @@
     const C = {
       /* 1. NGÀY BẮT ĐẦU YÊU (năm-tháng-ngày) */
       start: "2024-04-05",
+      /* NGÀY GẶP LẠI (năm-tháng-ngày) */
+      meet: "2028-01-15",
       /* 2. MẬT KHẨU (chỉ gồm số) và 3 GỢI Ý khi nhập sai */
       pass: "05042024",
       hints: ["Ngày anh với em bắt đầu yêu.", "Tháng 4 năm 2024.", "Ngày 05/04. Nhập đủ 8 số, có cả năm."],
@@ -808,6 +824,29 @@ Yêu em nhiều lắm! ❤️`,
         }).format(new Date());
     }
     clocks(); setInterval(clocks, 1000);
+    /* đếm ngược ngày gặp lại: năm, tháng, tuần, ngày (tính theo lịch) */
+    function meet() {
+      const n = new Date(),
+        today = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()),
+        goal = Date.parse(C.meet),
+        after = (k) => {
+          const last = new Date(Date.UTC(n.getFullYear(), n.getMonth() + k + 1, 0)).getUTCDate(); // ngày cuối của tháng đó
+          return Date.UTC(n.getFullYear(), n.getMonth() + k, Math.min(n.getDate(), last));
+        };
+      let months = 0;
+      while (after(months + 1) <= goal) months++;
+      const days = Math.max(0, Math.round((goal - after(months)) / 864e5));
+      $("m-y").textContent = Math.floor(months / 12);
+      $("m-m").textContent = months % 12;
+      $("m-w").textContent = Math.floor(days / 7);
+      $("m-d").textContent = days % 7;
+      const left = Math.max(0, Math.round((goal - today) / 864e5)); // số ngày còn lại
+      $("m-tw").textContent = Math.floor(left / 7);
+      $("m-td").textContent = left;
+      $("m-note").textContent =
+        today < goal ? `Còn ${left} ngày nữa là được gặp nhau ♡` : today > goal ? "Mình đã gặp lại nhau rồi ♡" : "Hôm nay mình gặp nhau rồi ♡";
+    }
+    meet(); setInterval(meet, 60000);
     /* ----- Mục "Mở khi…" ----- */
     C.moKhi.forEach(([title, list]) => {
       const d = document.createElement("details"),
@@ -841,7 +880,9 @@ Yêu em nhiều lắm! ❤️`,
       const go = (ms) => {
         clearInterval(typing);
         typing = setInterval(() => {
+          const follow = el.scrollHeight - el.scrollTop - el.clientHeight < 40; // đang ở cuối thì tự cuộn theo chữ
           el.textContent = C.letter.slice(0, ++i);
+          if (follow) el.scrollTop = el.scrollHeight;
           if (i >= C.letter.length) {
             done();
             hearts(20);
@@ -857,6 +898,10 @@ Yêu em nhiều lắm! ❤️`,
       };
       go(45);
     }
+    /* thư còn ngắn, chưa cuộn được thì vuốt trên thư cũng không kéo trang */
+    $("letter").ontouchmove = (e) => {
+      if (e.currentTarget.scrollHeight <= e.currentTarget.clientHeight) e.preventDefault();
+    };
     function fold() {
       clearInterval(typing); clearTimeout(opening); $("letter").textContent = ""; $("sheet").hidden = true; $("env").hidden = false;
       $("env").classList.remove("open");
